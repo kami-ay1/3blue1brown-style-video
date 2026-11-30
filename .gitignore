@@ -1,0 +1,10 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 构建中间文件（每一期的 build/ 目录：裁剪后的旁白 wav、时间轴、渲染缓存等）
+episodes/*/build/
+
+# 日志
+*.log
