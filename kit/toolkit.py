@@ -627,7 +627,7 @@ def arrow(start, end, color=TXT, buff=0.06, sw=3.0, tip=0.22, arc=0.0):
     """直线箭头；arc≠0 时用 CurvedArrow 画弧线箭头（这个版本的 Arrow+path_arc 有 bug）。"""
     s, e = np.array(start, dtype=float), np.array(end, dtype=float)
     if arc:
-        return CurvedArrow(s, e, angle=arc, color=color, stroke_width=sw)
+        return CurvedArrow(s, e, angle=arc, color=color, stroke_width=sw, tip_length=tip)
     return Arrow(s, e, buff=buff, color=color, stroke_width=sw, tip_length=tip,
                  max_tip_length_to_length_ratio=0.6, max_stroke_width_to_length_ratio=40)
 
@@ -1043,10 +1043,15 @@ class Lesson(Scene):
         self.play(*[og.animate.move_to(ng) for og, ng in zip(old_rest, new_rest)], run_time=move_time)
         rest_new.set_opacity(1.0)
         cb.commit_line(i, text, new)
+        # og.animate 会把旧字形挂到场景顶层；提交新行后摘除旧行，并把新行挂进场景顶层
+        self.remove(old["mob"], *old_rest)
+        self.add(new)
         # Write 以 mobject 当前状态为终点：必须先恢复不透明（下一帧才是 Write 的第 0 帧，不会闪现）
         token.set_opacity(1.0)
         self.play(Write(token), Flash(token, color=color, flash_radius=0.3, line_length=0.16),
                   run_time=write_time)
+        # 只从顶层摘除临时包装组 token，不要用 self.remove(token)（否则会递归删掉 new 里的共享字形）
+        self.mobjects = [m for m in self.mobjects if m is not token]
         return token
 
     def swap_line(self, cb, i, text, run_time=0.7, shift=LEFT * 0.12):
