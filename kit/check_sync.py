@@ -61,7 +61,7 @@ def run(episode_dir, video, probe=None):
         is_last = k + 1 < len(order) and order[k + 1][0] != bid[0]
         f0, f1 = frame_at(video, speech_end - 0.15), frame_at(video, speech_end + 0.25)
         H = f0.shape[0]
-        s0, s1 = f0[int(H * 0.86):, :], f1[int(H * 0.86):, :]
+        s0, s1 = f0[int(H * 0.80):, :], f1[int(H * 0.80):, :]
         before = float(s0.std()) > 4.0      # 有字幕
         after = float(s1.std()) > 4.0
         switched = float(np.abs(s1 - s0).mean()) > 3.0

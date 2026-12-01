@@ -20,6 +20,7 @@ BUILD = os.path.join(EPISODE, "build")  # 运行时产物，不入库
 TIMINGS = os.path.join(BUILD, "timings.json")
 STARTS_OUT = os.path.join(BUILD, "beat_starts.json")
 STOP = os.environ.get("STOP")  # 预览用：在这个 beat 结束后提前结束场景
+AUDIT = os.environ.get("AUDIT")  # 调版式用：每句结束时检查元素重叠 / 出界 / 侵入字幕区
 
 # ───────────────────────── 字体 ─────────────────────────
 FONT_CN = "Microsoft YaHei"
@@ -631,6 +632,18 @@ def arrow(start, end, color=TXT, buff=0.06, sw=3.0, tip=0.22, arc=0.0):
                  max_tip_length_to_length_ratio=0.6, max_stroke_width_to_length_ratio=40)
 
 
+def edge_point(mob, towards, pad=0.06):
+    """从 mob 中心朝 towards 方向的射线与 mob 外接矩形的交点（再往外偏移 pad）。"""
+    c = mob.get_center()
+    hw, hh = mob.width / 2 + pad, mob.height / 2 + pad
+    d = np.array(towards, dtype=float) - c
+    if abs(d[0]) * hh > abs(d[1]) * hw:
+        sx = np.sign(d[0]) or 1.0
+        return c + np.array([sx * hw, d[1] / d[0] * sx * hw, 0.0])
+    sy = np.sign(d[1]) or 1.0
+    return c + np.array([d[0] / d[1] * sy * hh, sy * hh, 0.0])
+
+
 def dashed_box(w, h, color=DIM, sw=2.0, dashes=40, fill=None, fo=0.0):
     r = RoundedRectangle(corner_radius=0.14, width=w, height=h, stroke_width=sw, stroke_color=color,
                          fill_color=fill or color, fill_opacity=fo)
@@ -666,14 +679,14 @@ def panel_text(p):
     return VGroup(*[m for m in p[1:]])
 
 
-def error_panel(lines, fs=24, color=ERR, cross_size=0.2):
+def error_panel(lines, fs=24, color=ERR, cross_size=0.2, pad_x=0.45, pad_y=0.18,
+                fill="#221316", fo=0.96):
     """红色错误提示框。lines 是迷你标记字符串列表（多行）。"""
     txt, _ = rich(chr(10).join(lines), size=fs, color=color, line_spacing=0.95)
     ex = cross(size=cross_size, color=color, sw=5.0)
-    pad_x, pad_y = 0.5, 0.2
     w = pad_x + ex.width + 0.24 + txt.width + 0.4
     h = max(txt.height, ex.height) + 2 * pad_y
-    r = _round_rect(w, h, stroke=color, sw=2.0, fill=color, fo=0.12, radius=0.12)
+    r = _round_rect(w, h, stroke=color, sw=2.0, fill=fill, fo=fo, radius=0.12)
     ex.move_to([r.get_left()[0] + pad_x + ex.width / 2, r.get_center()[1], 0])
     txt.move_to([ex.get_right()[0] + 0.24 + txt.width / 2, r.get_center()[1], 0])
     return VGroup(r, ex, txt)
@@ -748,7 +761,7 @@ def word_spans(plain, say, words):
 # ───────────────────────── 课程场景基类 ─────────────────────────
 class Lesson(Scene):
     SUB_SIZE = 27          # 单行字幕字号
-    SUB_Y = -3.32          # 字幕中心高度
+    SUB_Y = -2.95          # 字幕中心高度（离底边约 120px，不被播放器控制条挡住）
     SUB_COLOR = "#F4F4F4"  # 常亮
     SUB_GAP = 0.08         # 一句的语音结束后多久切到下一句
 
@@ -783,6 +796,8 @@ class Lesson(Scene):
         """开始一句旁白：先把上一句等够时长，再记录这句的起点并排好这句的字幕。"""
         if self.cur is not None:
             self.settle()
+            if AUDIT:
+                self.audit(self.cur)
             if STOP == self.cur:
                 raise EndSceneEarlyException
         self.cur = bid
@@ -874,6 +889,41 @@ class Lesson(Scene):
             # 这句语音一结束，立刻跳到下一句
             self._sched.append((t_switch, self._unit_mobs(nxt)[0]))
             self.sub_log.append([round(t_switch, 3), nxt, 0])
+
+    def audit(self, bid):
+        """版式自检：列出这一句结束时所有出界、侵入字幕区、彼此重叠的顶层元素（调试用）。"""
+        hw, hh = config.frame_width / 2, config.frame_height / 2
+        margin = 0.08
+        sub_top = self.SUB_Y + 0.25
+        noise = {"Arrow", "CurvedArrow", "CurvedDoubleArrow", "ArrowTriangleFilledTip",
+                 "ArrowTriangleTip", "Line", "Underline", "DashedLine", "DashedVMobject",
+                 "Dot", "VMobject", "VMobjectFromSVGPath", "RoundedRectangle", "Rectangle",
+                 "SurroundingRectangle", "Triangle", "Brace"}
+        items = []
+        for m in self.mobjects:
+            if m is self.sub:
+                continue
+            fam = m.get_family()
+            drawn = [x for x in fam if len(getattr(x, "points", []))]
+            if not drawn or all(type(x).__name__ in noise for x in drawn):
+                continue
+            box = (float(m.get_left()[0]), float(m.get_right()[0]),
+                   float(m.get_bottom()[1]), float(m.get_top()[1]))
+            items.append((type(m).__name__, box))
+        issues = []
+        for name, (x0, x1, y0, y1) in items:
+            if x0 < -hw + margin or x1 > hw - margin or y1 > hh - margin or y0 < -hh + margin:
+                issues.append(f"出界 {name} x[{x0:.2f},{x1:.2f}] y[{y0:.2f},{y1:.2f}]")
+            if y0 < sub_top - 0.10:
+                issues.append(f"侵入字幕区 {name} 底边={y0:.2f}")
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                a, b = items[i][1], items[j][1]
+                w = min(a[1], b[1]) - max(a[0], b[0])
+                h = min(a[3], b[3]) - max(a[2], b[2])
+                if w > 0.06 and h > 0.06:
+                    issues.append(f"重叠 {items[i][0]}×{items[j][0]}({w:.2f}x{h:.2f})")
+        print(f"[audit] {bid}: " + (" | ".join(issues) if issues else "ok"))
 
     def frame_time(self):
         """当前正在渲染的这一帧在视频里的时刻。
@@ -1023,6 +1073,8 @@ class Lesson(Scene):
 
     def finish(self):
         self.settle()
+        if AUDIT and self.cur is not None:
+            self.audit(self.cur)
         starts = {k: round(v, 5) for k, v in self.starts.items()}
         json.dump({"starts": starts, "total": round(self.now(), 5), "fps": config.frame_rate,
                    "subs": self.sub_log},
