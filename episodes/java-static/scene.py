@@ -41,17 +41,20 @@ class JavaStatic(Lesson):
         self.play(Write(big), run_time=1.3)
         self.cue("关键字")
         chip = code_text("static", size=54, color=C_STATIC, weight="BOLD").move_to([0, 2.45, 0])
-        frame = SurroundingRectangle(chip, corner_radius=0.12, buff=0.3, color=C_STATIC,
-                                     stroke_width=3)
+        frame = glow_rect(chip, color=C_STATIC, buff=0.28, radius=0.12, sw=2.2)
         self.play(Transform(big, chip), run_time=0.9)
         big.become(chip)
-        self.play(Create(frame), run_time=0.5)
+        self.play(FadeIn(frame[0]), Create(frame[1]), run_time=0.5)
         self.cue("静态")
-        title = cn_text("静态字段与静态方法", size=80, weight="BOLD").move_to([0, 0.5, 0])
-        self.play(Write(title), run_time=1.7)
+        title = serif_text("静态字段与静态方法", size=78).move_to([0, 0.55, 0])
+        rule = Line([-4.6, -0.18, 0], [4.6, -0.18, 0], stroke_width=1.6,
+                    stroke_color=C_STATIC, stroke_opacity=0.55)
+        self.play(Write(title), run_time=1.25)
+        self.play(GrowFromCenter(rule), run_time=0.45)
         self.cue("到底")
-        q = cn_text("到底「静态」在哪里？", size=40, color=DIM).move_to([0, -0.95, 0])
-        self.play(FadeIn(q, shift=UP * 0.2), run_time=0.7)
+        q = serif_text("到底「静态」在哪里？", size=38, color=DIM).move_to([0, -0.92, 0])
+        self.play(FadeIn(q, shift=UP * 0.18), pulse(rule, color=C_STATIC_HI, width=4.5, run_time=0.7),
+                  run_time=0.7)
 
     # ═══════════════════════════ ① 从一个问题说起 ═══════════════════════════
     CODE1 = ("class Counter {\n"
@@ -140,9 +143,15 @@ class JavaStatic(Lesson):
         self.play(Write(lab1), run_time=0.5)
         self.play(Create(a1), run_time=0.35)
         self.cue("调用")
-        self.val_change(objs["c1"], "count", 1, color=obj_color("c1"))
+        self.play(pulse(a1, color=obj_color("c1"), width=5.5, run_time=0.45),
+                  objs["c1"].change_anim("count", 1, color=obj_color("c1")), run_time=0.45)
+        objs["c1"].finish_change()
+        self.play(objs["c1"].value_mob("count").animate.set_color(TXT), run_time=0.22)
         self.cue("次")
-        self.val_change(objs["c1"], "count", 2, color=obj_color("c1"))
+        self.play(pulse(a1, color=obj_color("c1"), width=5.5, run_time=0.45),
+                  objs["c1"].change_anim("count", 2, color=obj_color("c1")), run_time=0.45)
+        objs["c1"].finish_change()
+        self.play(objs["c1"].value_mob("count").animate.set_color(TXT), run_time=0.22)
         self.cue("count")
         self.play(Circumscribe(objs["c1"].value_mob("count"), color=obj_color("c1"), buff=0.08,
                                run_time=0.8))
@@ -154,7 +163,10 @@ class JavaStatic(Lesson):
         lab2, a2 = call_label("c2")
         self.play(Write(lab2), Create(a2), run_time=0.6)
         self.cue("用")
-        self.val_change(objs["c2"], "count", 1, color=obj_color("c2"))
+        self.play(pulse(a2, color=obj_color("c2"), width=5.5, run_time=0.45),
+                  objs["c2"].change_anim("count", 1, color=obj_color("c2")), run_time=0.45)
+        objs["c2"].finish_change()
+        self.play(objs["c2"].value_mob("count").animate.set_color(TXT), run_time=0.22)
         self.cue("count")
         self.play(Circumscribe(objs["c2"].value_mob("count"), color=obj_color("c2"), buff=0.08,
                                run_time=0.7))
@@ -176,7 +188,7 @@ class JavaStatic(Lesson):
 
         # ── 问题 ──
         self.begin("p6")
-        q = cn_text("一共创建了\n多少个 <c><t>Counter</t></c> 对象？", size=40, line_spacing=0.95)
+        q = serif_text("一共创建了\n多少个 <c><t>Counter</t></c> 对象？", size=42, line_spacing=0.98)
         q.move_to([x_left + cb.width / 2 - 0.35, mid_y, 0])
         self.cue("问题")
         self.play(FadeOut(cb), FadeOut(o_class), FadeIn(q, shift=UP * 0.2), run_time=0.8)
@@ -257,7 +269,11 @@ class JavaStatic(Lesson):
         self.play(Indicate(cb.glyphs(1, *cb.find(1, "total")), color=C_STATIC, scale_factor=1.5),
                   run_time=0.6)
         self.cue(("类", 1))
-        self.play(FadeOut(o_tot), FadeIn(box, shift=LEFT * 0.2), run_time=0.9)
+        tot_fly = cb.glyphs(1, *cb.find(1, "total")).copy().set_color(C_STATIC)
+        self.play(FadeOut(o_tot), FadeIn(box, shift=LEFT * 0.2),
+                  Transform(tot_fly, box.fields["total"]["label"].copy().set_color(C_STATIC)),
+                  run_time=0.9)
+        self.remove(tot_fly)
         self.cue("本身")
         belong = cn_text("属于类", size=26, color=C_STATIC).move_to([1.2, 2.45, 0])
         bar = arrow(belong.get_right() + RIGHT * 0.12, box.get_left() + LEFT * 0.05, color=C_STATIC)
@@ -282,7 +298,9 @@ class JavaStatic(Lesson):
                                  color=obj_color(name))
         self.play(LaggedStart(*[Create(a) for a in arrows.values()], lag_ratio=0.3), run_time=1.3)
         self.cue("使用")
-        self.play(Indicate(box.value_mob("total"), color=C_STATIC, scale_factor=1.6), run_time=0.7)
+        self.play(LaggedStart(*[pulse(arrows[n], color=C_STATIC_HI, width=5.5, run_time=0.65)
+                                for n in ("c1", "c2", "c3")], lag_ratio=0.12),
+                  Indicate(box.value_mob("total"), color=C_STATIC, scale_factor=1.55), run_time=0.8)
 
         self.begin("s4")
         self.cue("构造")
@@ -292,8 +310,8 @@ class JavaStatic(Lesson):
         self.play(Create(o_inc), run_time=0.5)
         self.cue("new")
         for name, o in objs.items():
-            self.play(Indicate(o, color=o.color, scale_factor=1.08),
-                      Indicate(arrows[name], color=C_STATIC, scale_factor=1.25), run_time=0.4)
+            self.play(Indicate(o, color=o.color, scale_factor=1.06),
+                      pulse(arrows[name], color=C_STATIC_HI, width=5.5, run_time=0.45), run_time=0.45)
             n = int(box.value_mob("total").plain)
             self.val_change(box, "total", n + 1, run_time=0.25)
 
@@ -326,9 +344,9 @@ class JavaStatic(Lesson):
         self.cue("一个")
         self.play(Create(a_e2), run_time=0.5)
         self.cue("一块")
-        self.play(Indicate(box.value_mob("total"), color=C_STATIC, scale_factor=1.6),
-                  Indicate(a_e1, color=C_STATIC, scale_factor=1.08),
-                  Indicate(a_e2, color=C_STATIC, scale_factor=1.08), run_time=0.9)
+        self.play(pulse(a_e1, color=C_STATIC_HI, width=5.5, run_time=0.75),
+                  pulse(a_e2, color=C_STATIC_HI, width=5.5, run_time=0.75),
+                  Indicate(box.value_mob("total"), color=C_STATIC, scale_factor=1.6), run_time=0.9)
         self.cue("误")
         c1_glyphs = VGroup(*[x for x in char_subs(e2)[:2] if x is not None])
         self.play(c1_glyphs.animate.set_color(WARN), run_time=0.5)
@@ -398,9 +416,15 @@ class JavaStatic(Lesson):
                           stroke_width=2.2, stroke_color=DIM))
         links.append(arrow([x_bus, y_entry, 0], [boxA.get_left()[0] - 0.08, y_entry, 0],
                            color=DIM, sw=2.2, tip=0.18, buff=0.0))
+        bus_paths = [[[o.get_right()[0] + 0.08, o.get_center()[1], 0],
+                      [x_bus, o.get_center()[1], 0],
+                      [x_bus, y_entry, 0],
+                      [boxA.get_left()[0] - 0.08, y_entry, 0]] for o in objs.values()]
         self.play(*[Create(a) for a in links],
                   *[Indicate(o.row_group("count"), color=C_TYPE, scale_factor=1.15)
-                    for o in objs.values()], run_time=0.9)
+                    for o in objs.values()], run_time=0.8)
+        self.play(LaggedStart(*[pulse(bp, color=C_FUNC, width=4.5, run_time=0.65)
+                                for bp in bus_paths], lag_ratio=0.12), run_time=0.7)
         self.cue("不是")
         ghost = code_text("increment()", size=18, color=DIM).move_to(
             [objs["c1"].get_right()[0] - 0.92, objs["c1"].value_mob("count").get_center()[1], 0])
@@ -460,8 +484,8 @@ class JavaStatic(Lesson):
                   *[FadeOut(o) for o in objs.values()], *[FadeOut(a) for a in links],
                   FadeOut(d2), FadeOut(l2), FadeOut(b2), run_time=0.7)
         self.cue("已经")
-        cap, _ = rich("对象出现之前，\n<c><y>static</y></c> 就已经存在", size=40, weight="BOLD",
-                      line_spacing=0.95)
+        cap = serif_text("对象出现之前，\n<c><y>static</y></c> 就已经存在", size=42,
+                         line_spacing=1.0)
         cap.move_to([-2.6, 0.8, 0])
         self.play(FadeIn(cap, shift=UP * 0.15),
                   Indicate(boxB.value_mob("total"), color=C_STATIC, scale_factor=1.6), run_time=0.8)
@@ -540,8 +564,8 @@ class JavaStatic(Lesson):
                    color=C_TYPE)
         o_row = SurroundingRectangle(boxA.meths["getTotal()"], color=C_TYPE, buff=0.06,
                                      corner_radius=0.08, stroke_width=2.2)
-        self.play(Create(a1), run_time=0.6)
-        self.play(Create(o_row), run_time=0.4)
+        self.play(Create(a1), run_time=0.5)
+        self.play(pulse(a1, color=C_TYPE, width=5.5, run_time=0.5), Create(o_row), run_time=0.5)
         self.cue("getTotal")
         res, _ = rich("<c>= </c><y><m>3</m></y>", size=34)
         res.move_to([1.05, 1.78, 0])
@@ -579,8 +603,8 @@ class JavaStatic(Lesson):
         self.cue("为什么")
         self.play(*[o.animate.set_opacity(0.12) for o in objs.values()], run_time=0.5)
         self.cue("之前")
-        cap, _ = rich("对象存在之前，\n<c><y>static</y></c> 方法\n就已经可以调用", size=30,
-                      weight="BOLD", line_spacing=1.0)
+        cap = serif_text("对象存在之前，\n<c><y>static</y></c> 方法\n就已经可以调用", size=31,
+                         line_spacing=1.05)
         cap.move_to([1.75, 1.2, 0])
         self.play(FadeIn(cap, shift=UP * 0.15), run_time=0.7)
         self.cue("可以")
@@ -650,7 +674,8 @@ class JavaStatic(Lesson):
         self.cue("进去")
         a_this = arrow(fr_inc.get_bottom() + LEFT * 0.55 + DOWN * 0.04,
                        objs["c1"].get_top() + UP * 0.05, color=obj_color("c1"))
-        self.play(Create(a_this), run_time=0.5)
+        self.play(Create(a_this), run_time=0.4)
+        self.play(pulse(a_this, color=obj_color("c1"), width=5.5, run_time=0.45), run_time=0.45)
 
         # ── count 其实就是 this.count ──
         self.begin("n6b")
@@ -715,9 +740,10 @@ class JavaStatic(Lesson):
         a_tot = arrow(fr_inc.get_top() + RIGHT * 0.65 + UP * 0.06,
                       [boxB.get_left()[0] - 0.07, boxB.value_mob("total").get_center()[1], 0],
                       color=C_STATIC)
-        self.play(Create(a_tot), run_time=0.7)
+        self.play(Create(a_tot), run_time=0.6)
         self.cue(("static", 2))
-        self.play(Indicate(boxB.value_mob("total"), color=C_STATIC, scale_factor=1.6), run_time=0.6)
+        self.play(pulse(a_tot, color=C_STATIC_HI, width=5.5, run_time=0.6),
+                  Indicate(boxB.value_mob("total"), color=C_STATIC, scale_factor=1.6), run_time=0.65)
         self.cue("类")
         self.play(Indicate(VGroup(boxB.name, boxB.tag), color=C_STATIC, scale_factor=1.12),
                   run_time=0.7)
@@ -744,7 +770,8 @@ class JavaStatic(Lesson):
         a_jvm = arrow(jvm.get_top() + UP * 0.06 + LEFT * 0.6,
                       [cb2.get_right()[0] + 0.14, cb2.line_center(1), 0], color=TXT)
         alab = code_text("Main.main(args)", size=24).move_to([3.65, 2.42, 0])
-        self.play(Write(alab), Create(a_jvm), run_time=0.8)
+        self.play(Write(alab), Create(a_jvm), run_time=0.7)
+        self.play(pulse(a_jvm, color=C_STATIC_HI, width=5.0, run_time=0.5), run_time=0.5)
         self.cue("一个")
         note2 = cn_text("此时还没有任何对象", size=24, color=DIM).move_to([3.85, -0.75, 0])
         nbox = dashed_box(note2.width + 0.7, 0.75, color=DIM2, dashes=36).move_to(note2)
@@ -816,7 +843,7 @@ class JavaStatic(Lesson):
         self.cue("static")
         self.play(*[FadeOut(cd) for cd in cards], *[FadeOut(u) for u in uls], run_time=0.5)
         self.cue("问")
-        q, _ = rich("这段逻辑，需要用到某个对象的状态吗？", size=32)
+        q = serif_text("这段逻辑，需要用到某个对象的状态吗？", size=33)
         qb = round_rect(q.width + 0.8, q.height + 0.4, stroke=TXT, sw=2.0, fill=PANEL_2, radius=0.14)
         q.move_to(qb)
         qbox = VGroup(qb, q).move_to([0, 1.75, 0])
@@ -827,7 +854,7 @@ class JavaStatic(Lesson):
         def branch(x, color, title, chips):
             box = round_rect(5.2, 1.75, stroke=color, sw=2.0, fill=PANEL, radius=0.16)
             box.move_to([x, -0.75, 0])
-            t, _ = rich(title, size=32, weight="BOLD", color=color)
+            t = serif_text(title, size=32, color=color)
             t.move_to([x, -0.3, 0])
             ch = [badge(c, TXT, size=21) for c in chips]
             row = VGroup(*ch).arrange(RIGHT, buff=0.22).move_to([x, -1.12, 0])
@@ -874,7 +901,7 @@ class JavaStatic(Lesson):
 
         # ── 坑 ①：可变的 static = 全局变量 ──
         self.begin("t1")
-        title1, _ = rich("<o>坑 ①</o>　static + 可变状态 = 全局变量", size=34, weight="BOLD")
+        title1 = serif_text("<o>坑 ①</o>　<c>static</c> + 可变状态 = 全局变量", size=34)
         title1.move_to([0, 2.85, 0])
         self.cue("第一")
         self.play(FadeIn(title1, shift=DOWN * 0.1), run_time=0.6)
@@ -923,7 +950,10 @@ class JavaStatic(Lesson):
         for n in pos:
             recolor += [tags[n][0].animate.set_stroke(WARN), tags[n][1].animate.set_color(WARN),
                         arrs[n].animate.set_color(WARN)]
-        self.play(*recolor, run_time=0.6)
+        self.play(*recolor,
+                  LaggedStart(*[pulse(arrs[n], color=ERR, width=5.0, run_time=0.65) for n in pos],
+                              lag_ratio=0.08),
+                  run_time=0.95)
         self.cue("单元")
         iso, _ = rich("难以隔离", size=22, color=ERR)
         iso.move_to([5.0, -2.05, 0])
@@ -935,7 +965,7 @@ class JavaStatic(Lesson):
         self.begin("t2")
         self.cue("二")
         self.wipe(keep_header=True, run_time=0.5)
-        title2, _ = rich("<o>坑 ②</o>　多线程下的 <c>total++</c>", size=34, weight="BOLD")
+        title2 = serif_text("<o>坑 ②</o>　多线程下的 <c>total++</c>", size=34)
         title2.move_to([0, 2.85, 0])
         self.play(FadeIn(title2, shift=DOWN * 0.1), run_time=0.6)
         big, _ = rich("<c>total++</c>", size=60, weight="BOLD")
@@ -1030,7 +1060,7 @@ class JavaStatic(Lesson):
         self.begin("t5")
         self.cue("三")
         self.wipe(keep_header=True, run_time=0.5)
-        title3, _ = rich("<o>坑 ③</o>　静态方法不能被子类重写", size=34, weight="BOLD")
+        title3 = serif_text("<o>坑 ③</o>　静态方法不能被子类重写", size=34)
         title3.move_to([0, 2.85, 0])
         cb = CodeBlock(self.HIDE, font_size=23)
         put_ul(cb, -6.85, 2.25)
@@ -1055,7 +1085,8 @@ class JavaStatic(Lesson):
         o_ani = cb.outline(1, *cb.find(1, "hello"), color=C_TYPE)
         arr = arrow([cc.get_left()[0] - 0.10, cc.line_center(1), 0],
                     [cb.get_right()[0] + 0.10, cb.line_center(1), 0], color=C_TYPE)
-        self.play(Create(arr), Create(o_ani), run_time=0.6)
+        self.play(Create(arr), Create(o_ani), run_time=0.5)
+        self.play(pulse(arr, color=C_TYPE, width=5.5, run_time=0.5), run_time=0.5)
         self.cue(("父类", 2))
         out, _ = rich("输出：Animal 的版本", size=26, color=WARN)
         outr = round_rect(out.width + 1.1, out.height + 0.36, stroke=WARN, sw=1.8, fill=WARN,
@@ -1156,7 +1187,7 @@ class JavaStatic(Lesson):
         small = table.copy().scale(0.7, about_point=table.get_top())
         small.shift(UP * 0.5)
         self.play(Transform(table, small), run_time=0.9)
-        mantra, _ = rich("它需要依附于某个具体的对象吗？", size=40, weight="BOLD")
+        mantra = serif_text("它需要依附于某个具体的对象吗？", size=42)
         mantra.move_to([-0.2, -0.92, 0])
         self.play(FadeIn(mantra, shift=UP * 0.15), run_time=0.7)
         self.cue("依附")
@@ -1178,9 +1209,12 @@ class JavaStatic(Lesson):
         # ── 片尾 ──
         self.begin("z5")
         self.wipe(run_time=0.7)
-        thanks, _ = rich("感谢观看", size=72, weight="BOLD")
-        thanks.move_to([0, 0.7, 0])
-        motto, _ = rich("属于对象 → 实例成员　　·　　属于类 → <c><y>static</y></c>", size=30, color=DIM)
-        motto.move_to([0, -0.5, 0])
-        self.play(Write(thanks), run_time=1.2)
-        self.play(FadeIn(motto, shift=UP * 0.1), run_time=0.8)
+        thanks = serif_text("感谢观看", size=74).move_to([0, 0.78, 0])
+        end_rule = Line([-3.8, -0.02, 0], [3.8, -0.02, 0], stroke_width=1.6,
+                        stroke_color=C_STATIC, stroke_opacity=0.55)
+        motto = serif_text("属于对象 → 实例成员　　·　　属于类 → <c><y>static</y></c>",
+                           size=30, color=DIM).move_to([0, -0.72, 0])
+        self.play(Write(thanks), run_time=1.05)
+        self.play(GrowFromCenter(end_rule), run_time=0.4)
+        self.play(FadeIn(motto, shift=UP * 0.15),
+                  pulse(end_rule, color=C_STATIC_HI, width=4.5, run_time=0.8), run_time=0.8)

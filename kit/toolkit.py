@@ -23,11 +23,12 @@ STOP = os.environ.get("STOP")  # 预览用：在这个 beat 结束后提前结�
 AUDIT = os.environ.get("AUDIT")  # 调版式用：每句结束时检查元素重叠 / 出界 / 侵入字幕区
 
 # ───────────────────────── 字体 ─────────────────────────
-FONT_CN = "Microsoft YaHei"
+FONT_CN = "Noto Sans SC"
+FONT_SERIF = "STZhongsong"  # 学术衬线中文，呼应 3b1b Computer Modern 标题质感
 FONT_CODE = "Consolas"
-FONT_CM = "cmr10"     # Computer Modern Roman —— 3b1b 的标志性字体
-FONT_CMB = "cmb10"    # 粗体
-FONT_CMI = "cmmi10"   # 数学斜体
+FONT_CM = "cmr10"           # Computer Modern Roman —— 3b1b 的标志性字体
+FONT_CMB = "cmb10"          # 粗体（用于对象/类框里的关键数值）
+FONT_CMI = "cmmi10"         # 数学斜体
 _FONT_KEEP = []
 
 
@@ -44,30 +45,32 @@ def _register_cm_fonts():
 
 _register_cm_fonts()
 
-# ───────────────────────── 配色（manim / 3b1b 调色板） ─────────────────────────
-BG = "#111418"
-PANEL = "#181B21"
-PANEL_2 = "#22262E"
-EDGE = "#2C323D"
-TXT = "#FFFFFF"
-DIM = "#8A9099"
-DIM2 = "#565C66"
+# ───────────────────────── 配色（3b1b/manim default_config.yml 官方色阶） ─────────────────────────
+BG = "#080B10"           # 3b1b 深邃墨蓝黑画布
+GRID_COL = "#26384D"     # 极细背景坐标系底纹
+PANEL = "#0F141D"        # 克制深邃容器底板
+PANEL_2 = "#151D2A"      # 次级高亮容器底板
+EDGE = "#253244"         # 纤细沉静分隔线/边框
+TXT = "#F2F5F9"          # 柔和象牙白主文字
+DIM = "#96A0AD"          # 3b1b GREY_B 感辅助文字
+DIM2 = "#5C6776"         # 暗灰编号/角标
 SUB_REST = "#A9AFB8"
-SUB_DONE = "#FFFFFF"
-C_STATIC = "#FFFF00"
-C_KW = "#FF862F"
-C_TYPE = "#5CD0B3"
-C_FUNC = "#58C4DD"
-C_STR = "#83C167"
-C_NUM = "#F0AC5F"
-C_COMMENT = "#7C828C"
-C_PUNCT = "#C3C8D0"
-C_ID = "#FFFFFF"
-C_THIS = "#C792EA"
-ERR = "#FC6255"
-WARN = "#FF862F"
-OK = "#83C167"
-OBJ_COLORS = {"c1": BLUE, "c2": TEAL, "c3": GREEN}
+SUB_DONE = "#F2F5F9"
+C_STATIC = "#F4D345"     # 3b1b YELLOW_D 温润暖金黄（替代刺眼纯荧光黄）
+C_STATIC_HI = "#FFF1B6"  # 3b1b YELLOW_A 流光脉冲高亮色
+C_KW = "#E1A158"         # 3b1b GOLD_D 关键字暖金橙
+C_TYPE = "#5CD0B3"       # 3b1b TEAL_C 类/类型青绿
+C_FUNC = "#58C4DD"       # 3b1b BLUE_C 方法湖蓝
+C_STR = "#83C167"        # 3b1b GREEN_C 字符串柔绿
+C_NUM = "#F0AC5F"        # 3b1b GOLD_C 数字暖金
+C_COMMENT = "#7C8796"
+C_PUNCT = "#C3CBD6"
+C_ID = "#F2F5F9"
+C_THIS = "#B189C6"       # 3b1b PURPLE_B 柔和紫
+ERR = "#FC6255"          # 3b1b RED_C 珊瑚红
+WARN = "#FF862F"         # 3b1b ORANGE 警示橙
+OK = "#83C167"           # 3b1b GREEN_C 确认绿
+OBJ_COLORS = {"c1": "#58C4DD", "c2": "#5CD0B3", "c3": "#83C167"}
 
 
 def obj_color(name):
@@ -81,6 +84,7 @@ def obj_color(name):
 TAG = {
     "c": f'font_family="{FONT_CODE}"',
     "h": f'font_family="{FONT_CN}"',
+    "s": f'font_family="{FONT_SERIF}"',
     "m": f'font_family="{FONT_CM}"',
     "mb": f'font_family="{FONT_CMB}"',
     "mi": f'font_family="{FONT_CMI}"',
@@ -163,6 +167,12 @@ def cn_text(s, size=28, color=TXT, weight="NORMAL", line_spacing=-1):
     return mob
 
 
+def serif_text(s, size=48, color=TXT, weight="NORMAL", line_spacing=-1):
+    """学术衬线中文（华文中宋），用于片头、章节标题和关键洞察金句。"""
+    mob, _ = rich(s, size=size, font=FONT_SERIF, color=color, weight=weight, line_spacing=line_spacing)
+    return mob
+
+
 def cm_text(s, size=48, color=TXT, font=FONT_CM):
     return Text(s, font=font, font_size=size, color=color)
 
@@ -236,7 +246,7 @@ def _hide_rect(r):
     r.set_fill(opacity=0)
 
 
-def _round_rect(w, h, stroke=EDGE, sw=1.5, fill=PANEL, fo=1.0, radius=0.14):
+def _round_rect(w, h, stroke=EDGE, sw=1.35, fill=PANEL, fo=0.92, radius=0.12):
     return RoundedRectangle(corner_radius=radius, width=w, height=h, stroke_width=sw,
                             stroke_color=stroke, fill_color=fill, fill_opacity=fo)
 
@@ -449,7 +459,7 @@ class _Valued(VGroup):
     def change_anim(self, key, new, color=TXT):
         """返回一个把字段值变成 new 的动画；播放完要调用 finish_change。"""
         old = self.value_mob(key)
-        newm, _ = rich(str(new), size=self.fs + 5, font=FONT_CODE, color=color, weight="BOLD")
+        newm, _ = rich(str(new), size=self.fs + 7, font=FONT_CMB, color=color)
         newm.move_to(old)
         self._pending = (key, old, newm)
         return Transform(old, newm)
@@ -470,8 +480,8 @@ class Obj(_Valued):
         self.name, self.color, self.fs, self.w = name, color, fs, w
         row_h, head_h, pad = (0.4, 0.46, 0.08) if compact else (0.48, 0.54, 0.14)
         h = head_h + len(fields) * row_h + pad
-        self.rect = RoundedRectangle(corner_radius=0.13, width=w, height=h, stroke_width=2.2,
-                                     stroke_color=color, fill_color=PANEL, fill_opacity=1)
+        self.rect = RoundedRectangle(corner_radius=0.12, width=w, height=h, stroke_width=1.7,
+                                     stroke_color=color, fill_color=PANEL, fill_opacity=0.92)
         top = self.rect.get_top()[1]
         y = top - head_h / 2
         self.title, _ = rich(f"<B>{name}</B>", size=fs + 2, font=FONT_CODE, color=color)
@@ -490,7 +500,7 @@ class Obj(_Valued):
         for key, val in fields.items():
             lab, _ = rich(key, size=fs, font=FONT_CODE, color=TXT)
             eq, _ = rich("=", size=fs, font=FONT_CODE, color=DIM)
-            vm, _ = rich(str(val), size=fs + 5, font=FONT_CODE, color=TXT, weight="BOLD")
+            vm, _ = rich(str(val), size=fs + 7, font=FONT_CMB, color=TXT)
             lab.move_to([-w / 2 + 0.24 + lab.width / 2, y - row_h / 2, 0])
             eq.next_to(lab, RIGHT, buff=0.15).set_y(y - row_h / 2)
             vm.next_to(eq, RIGHT, buff=0.16).set_y(y - row_h / 2)
@@ -521,8 +531,8 @@ class ClassBox(_Valued):
         if static_methods:
             sections.append(("静态方法", [(m, "smethod") for m in static_methods]))
         h = head_h + sum(sec_h + row_h * len(rows) for _, rows in sections) + pad
-        self.rect = RoundedRectangle(corner_radius=0.14, width=w, height=h, stroke_width=2.2,
-                                     stroke_color=color, fill_color=PANEL, fill_opacity=1)
+        self.rect = RoundedRectangle(corner_radius=0.12, width=w, height=h, stroke_width=1.8,
+                                     stroke_color=color, fill_color=PANEL, fill_opacity=0.92)
         top = self.rect.get_top()[1]
         y = top - head_h / 2
         self.name, _ = rich(f"<B>{title}</B>", size=fs + 4, font=FONT_CODE, color=C_TYPE)
@@ -544,8 +554,7 @@ class ClassBox(_Valued):
                 if kind == "field":
                     f_, _ = rich(key, size=fs, font=FONT_CODE, color=TXT)
                     eq, _ = rich("=", size=fs, font=FONT_CODE, color=DIM)
-                    val, _ = rich(str(fields[key]), size=fs + 4, font=FONT_CODE, color=color,
-                                  weight="BOLD")
+                    val, _ = rich(str(fields[key]), size=fs + 7, font=FONT_CMB, color=color)
                     f_.move_to([-w / 2 + 0.5 + f_.width / 2, y - row_h / 2, 0])
                     eq.next_to(f_, RIGHT, buff=0.15).set_y(y - row_h / 2)
                     val.next_to(eq, RIGHT, buff=0.16).set_y(y - row_h / 2)
@@ -576,7 +585,7 @@ class Frame(VGroup):
         super().__init__(**kw)
         head_h, row_h, pad = 0.48, 0.5, 0.12
         h = head_h + row_h * len(rows) + pad
-        self.rect = _round_rect(w, h, stroke=color, sw=2.0, fill=PANEL_2)
+        self.rect = _round_rect(w, h, stroke=color, sw=1.7, fill=PANEL_2, fo=0.94)
         top = self.rect.get_top()[1]
         self.title, _ = rich(title, size=fs, font=FONT_CODE, color=color)
         self.title.move_to([-w / 2 + 0.24 + self.title.width / 2, top - head_h / 2, 0])
@@ -644,24 +653,51 @@ def edge_point(mob, towards, pad=0.06):
     return c + np.array([d[0] / d[1] * sy * hh, sy * hh, 0.0])
 
 
+def pulse(mob, color=C_STATIC_HI, width=5.5, time_width=0.55, run_time=0.65):
+    """3b1b 标志性的沿线流光脉冲（ShowPassingFlash），支持 Arrow/Line/CurvedArrow 或折线点列表。"""
+    if isinstance(mob, (list, tuple)):
+        trace = VMobject().set_points_as_corners([np.array(p, dtype=float) for p in mob])
+    elif isinstance(mob, CurvedArrow):
+        trace = mob.copy()
+        if hasattr(trace, "tip") and trace.tip in trace.submobjects:
+            trace.remove(trace.tip)
+    else:
+        trace = Line(mob.get_start(), mob.get_end())
+    trace.set_stroke(color=color, width=width, opacity=0.95).set_fill(opacity=0)
+    return ShowPassingFlash(trace, time_width=time_width, run_time=run_time)
+
+
+def glow_rect(mob, color=C_STATIC, buff=0.28, radius=0.12, sw=2.2):
+    """3b1b 深黑画布外发光描边框：柔和光晕层 + 清晰主边框。"""
+    halo = SurroundingRectangle(mob, corner_radius=radius, buff=buff, color=color,
+                                stroke_width=10.0, stroke_opacity=0.16, fill_opacity=0.0)
+    core = SurroundingRectangle(mob, corner_radius=radius, buff=buff, color=color,
+                                stroke_width=sw, fill_color=color, fill_opacity=0.06)
+    return VGroup(halo, core)
+
+
 def dashed_box(w, h, color=DIM, sw=2.0, dashes=40, fill=None, fo=0.0):
     r = RoundedRectangle(corner_radius=0.14, width=w, height=h, stroke_width=sw, stroke_color=color,
                          fill_color=fill or color, fill_opacity=fo)
     return DashedVMobject(r, num_dashes=dashes).set_stroke(color, sw)
 
 
-def panel(x0, x1, y0, y1, title="", color=DIM, fill="#15181E", fs=24, tag="", sw=1.6):
-    r = _round_rect(x1 - x0, y1 - y0, stroke=color, sw=sw, fill=fill, fo=1.0, radius=0.16)
+def panel(x0, x1, y0, y1, title="", color=DIM, fill="#0C1118", fs=24, tag="", sw=1.4):
+    r = _round_rect(x1 - x0, y1 - y0, stroke=color, sw=sw, fill=fill, fo=0.88, radius=0.14)
     r.move_to([(x0 + x1) / 2, (y0 + y1) / 2, 0])
     g = VGroup(r)
     if title:
         t, _ = rich(title, size=fs, color=color)
-        t.move_to([x0 + 0.26 + t.width / 2, y1 - 0.30, 0])
+        t.move_to([x0 + 0.26 + t.width / 2, y1 - 0.27, 0])
         g.add(t)
     if tag:
         t2, _ = rich(tag, size=fs - 5, color=DIM)
-        t2.move_to([x1 - 0.26 - t2.width / 2, y1 - 0.30, 0])
+        t2.move_to([x1 - 0.26 - t2.width / 2, y1 - 0.27, 0])
         g.add(t2)
+    if title or tag:
+        rule = Line([x0 + 0.18, y1 - 0.52, 0], [x1 - 0.18, y1 - 0.52, 0],
+                    stroke_width=0.9, stroke_color=color, stroke_opacity=0.28)
+        g.add(rule)
     return g
 
 
@@ -762,11 +798,20 @@ def word_spans(plain, say, words):
 class Lesson(Scene):
     SUB_SIZE = 27          # 单行字幕字号
     SUB_Y = -2.95          # 字幕中心高度（离底边约 120px，不被播放器控制条挡住）
-    SUB_COLOR = "#F4F4F4"  # 常亮
+    SUB_COLOR = "#EEF2F7"  # 柔和象牙白常亮
     SUB_GAP = 0.08         # 一句的语音结束后多久切到下一句
 
     def setup(self):
         self.camera.background_color = BG
+        self._backdrop = NumberPlane(
+            x_range=(-8, 8, 1), y_range=(-5, 5, 1),
+            background_line_style={"stroke_color": GRID_COL, "stroke_width": 0.7,
+                                   "stroke_opacity": 0.16},
+            axis_config={"stroke_color": GRID_COL, "stroke_width": 0.9,
+                         "stroke_opacity": 0.20, "include_ticks": False},
+            faded_line_ratio=0,
+        ).set_z_index(-10)
+        self.add(self._backdrop)
         self.T = json.load(open(TIMINGS, encoding="utf-8"))
         self.starts = {}
         self.cur = None
@@ -901,7 +946,7 @@ class Lesson(Scene):
                  "SurroundingRectangle", "Triangle", "Brace"}
         items = []
         for m in self.mobjects:
-            if m is self.sub:
+            if m is self.sub or m is self._backdrop:
                 continue
             fam = m.get_family()
             drawn = [x for x in fam if len(getattr(x, "points", []))]
@@ -958,6 +1003,8 @@ class Lesson(Scene):
     def wipe(self, *keep, run_time=0.6, keep_header=False):
         """淡出并移除画面上的所有内容（字幕除外）。"""
         keep = set(keep)
+        keep.add(self._backdrop)
+        keep.update(self._backdrop.submobjects)
         if keep_header and self.header is not None:
             keep.add(self.header)
             keep.update(self.header.submobjects)
@@ -969,37 +1016,45 @@ class Lesson(Scene):
             self.header = None
 
     def section(self, num, title, sub=None):
-        """章节标题：屏幕中央写出来。返回标题组。"""
+        """章节标题：3b1b 风格的 CM 编号 + 衬线中文标题 + 展开暖金细线。"""
         self.settle()                       # 等上一句说完
         self._sched.append((self.now(), None))
         self._sub_tick()                   # 章节卡片期间不显示字幕
         self.wipe()
-        n = cm_text(str(num), size=120, color=DIM2)
-        t = cn_text(title, size=54, weight="BOLD")
-        g = VGroup(n, t).arrange(RIGHT, buff=0.55)
+        n = cm_text(str(num), size=118, color=C_STATIC).set_opacity(0.85)
+        t = serif_text(title, size=56, color=TXT)
+        row = VGroup(n, t).arrange(RIGHT, buff=0.52).move_to(UP * 0.65)
+        w = max(row.width + 0.8, 5.2)
+        rule = Line([-w / 2, 0, 0], [w / 2, 0, 0], stroke_width=1.8, stroke_color=C_STATIC,
+                    stroke_opacity=0.65).next_to(row, DOWN, buff=0.28)
+        g = VGroup(n, t, rule)
+        s = None
         if sub:
-            s = cn_text(sub, size=28, color=DIM)
-            g = VGroup(g, s.next_to(g, DOWN, buff=0.35, aligned_edge=RIGHT))
-        g.move_to(UP * 0.5)
-        self.play(Write(n), Write(t), run_time=1.1)
-        if sub:
-            self.play(FadeIn(g[1], shift=UP * 0.15), run_time=0.6)
+            s = cn_text(sub, size=26, color=DIM).next_to(rule, DOWN, buff=0.28)
+            g.add(s)
+        self.play(Write(n), Write(t), GrowFromCenter(rule), run_time=1.1)
+        if s is not None:
+            self.play(FadeIn(s, shift=UP * 0.12), run_time=0.55)
         g.num, g.title = str(num), title
+        g.num_mob, g.title_mob, g.rule_mob, g.sub_mob = n, t, rule, s
         return g
 
-    def shrink_header(self, g, x_left=-6.78, y=3.5):
-        """把章节标题缩小、移到左上角，作为该节的页眉。"""
-        big = g[0] if len(g) > 2 else g
-        n = cm_text(g.num, size=46, color=DIM2)
-        t = cn_text(g.title, size=27, color=DIM)
-        small = VGroup(n, t).arrange(RIGHT, buff=0.28)
+    def shrink_header(self, g, x_left=-6.78, y=3.60):
+        """把章节标题缩小移到左上角，保留 3b1b 标志性的纤细金色下划线作页眉锚点。"""
+        n = cm_text(g.num, size=42, color=C_STATIC).set_opacity(0.65)
+        t = serif_text(g.title, size=26, color=DIM)
+        small = VGroup(n, t).arrange(RIGHT, buff=0.24)
         small.move_to([x_left + small.width / 2, y, 0])
-        anims = [Transform(big[0], n), Transform(big[1], t)]
-        if len(g) > 2:
-            anims.append(FadeOut(g[1]))
+        h_rule = Line([x_left, y - 0.24, 0], [x_left + small.width + 0.22, y - 0.24, 0],
+                      stroke_width=1.1, stroke_color=C_STATIC, stroke_opacity=0.38)
+        anims = [Transform(g.num_mob, n), Transform(g.title_mob, t), Transform(g.rule_mob, h_rule)]
+        if g.sub_mob is not None:
+            anims.append(FadeOut(g.sub_mob))
         self.play(*anims, run_time=0.8)
-        self.header = big
-        return big
+        if g.sub_mob is not None:
+            self.remove(g.sub_mob)
+        self.header = VGroup(g.num_mob, g.title_mob, g.rule_mob)
+        return self.header
 
     # ── 常用动画 ──
     def code_in(self, cb, run_time=1.2):
