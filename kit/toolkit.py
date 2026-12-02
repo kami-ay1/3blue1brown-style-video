@@ -265,6 +265,7 @@ class CodeBlock(VGroup):
         self.adv = consolas_advance(font_size)
         self.em = self.adv / 0.5498
         self.line_h = self.em * 1.30
+        self.mid_y = 0.28 * self.em  # Consolas 字符相对基线的真实视觉中心（实测 ~0.26–0.30 em）
         self.pad_x, self.pad_y = pad_x, pad_y
         self.blank_ratio = blank_ratio
         self.bg_on = bg
@@ -347,8 +348,8 @@ class CodeBlock(VGroup):
         w = cols * self.adv + 2 * self.pad_x
         first = self.lines[vis[0]]["base"] if vis else 0.0
         last = self.lines[vis[-1]]["base"] if vis else 0.0
-        top = first + 0.15 * self.em + 0.5 * self.line_h + self.pad_y
-        bot = last + 0.15 * self.em - 0.5 * self.line_h - self.pad_y
+        top = first + self.mid_y + 0.5 * self.line_h + self.pad_y
+        bot = last + self.mid_y - 0.5 * self.line_h - self.pad_y
         self._local_center = np.array([w / 2 - self.pad_x, (top + bot) / 2, 0.0])
         return _round_rect(max(w, 0.2), max(top - bot, 0.2), radius=0.14).move_to(self._local_center)
 
@@ -364,7 +365,7 @@ class CodeBlock(VGroup):
         """
         cols = max([len(l["text"]) for l in self.lines if l] or [0])
         o = np.array([x_right - (cols * self.adv + 2 * self.pad_x),
-                      y_top - (0.15 * self.em + 0.5 * self.line_h + self.pad_y), 0.0])
+                      y_top - (self.mid_y + 0.5 * self.line_h + self.pad_y), 0.0])
         self.shift(o - self.pos)
         return self
 
@@ -388,15 +389,15 @@ class CodeBlock(VGroup):
     def cell_box(self, i, c0, c1):
         """第 i 行列 [c0, c1) 的场景坐标范围 (x0, x1, yc, h)。"""
         p = self.pos
-        yc = p[1] + self.lines[i]["base"] + 0.15 * self.em
-        return (p[0] + c0 * self.adv, p[0] + c1 * self.adv, yc, self.line_h * 0.92)
+        yc = p[1] + self.lines[i]["base"] + self.mid_y
+        return (p[0] + c0 * self.adv, p[0] + c1 * self.adv, yc, self.line_h * 0.78)
 
     def line_center(self, i):
         return self.cell_box(i, 0, 0)[2]
 
     # ── 高亮 ──
     def hl(self, i, c0=None, c1=None, color=C_STATIC, opacity=0.2, radius=0.06):
-        """行内底色高亮（放在文字下面）。"""
+        """行内底色高亮（放在文字下面），高度严格小于行距、绝不压到相邻代码行。"""
         text = self.lines[i]["text"]
         if c0 is None:
             c0, c1 = 0, len(text)
@@ -407,21 +408,22 @@ class CodeBlock(VGroup):
         self.holder.add(r)
         return r
 
-    def outline(self, i, c0=None, c1=None, color=C_STATIC, buff=0.05, sw=3.0, fill=0.0):
-        """描边框（放在最上层）。"""
+    def outline(self, i, c0=None, c1=None, color=C_STATIC, buff=0.035, sw=2.3, fill=0.0):
+        """描边框（放在最上层），贴合当前行字符高度，绝不碰触上下相邻代码行。"""
         text = self.lines[i]["text"]
         if c0 is None:
             c0, c1 = 0, len(text)
-        x0, x1, yc, h = self.cell_box(i, c0, c1)
-        r = RoundedRectangle(corner_radius=0.08, width=x1 - x0 + 2 * buff, height=h + 2 * buff,
+        x0, x1, yc, _ = self.cell_box(i, c0, c1)
+        h = self.line_h * 0.72
+        r = RoundedRectangle(corner_radius=0.07, width=x1 - x0 + 2 * buff, height=h + 2 * buff,
                              stroke_width=sw, stroke_color=color, fill_color=color,
                              fill_opacity=fill)
-        r.move_to([(x0 + x1) / 2, yc, 0])
+        r.move_to([(x0 + x1) / 2, yc + 0.02 * self.em, 0])
         return r
 
-    def underline(self, i, c0, c1, color=ERR, sw=3.0):
+    def underline(self, i, c0, c1, color=ERR, sw=2.8):
         x0, x1, yc, h = self.cell_box(i, c0, c1)
-        y = yc - h / 2 + 0.02
+        y = yc - h / 2 - 0.01
         return Line([x0 + 0.02, y, 0], [x1 - 0.02, y, 0], stroke_width=sw, stroke_color=color)
 
     def glyphs(self, i, c0, c1):
@@ -538,7 +540,7 @@ class ClassBox(_Valued):
         self.name, _ = rich(f"<B>{title}</B>", size=fs + 4, font=FONT_CODE, color=C_TYPE)
         self.name.move_to([-w / 2 + 0.26 + self.name.width / 2, y, 0])
         self.tag = badge("类", color, size=fs - 7)
-        self.tag.move_to([-w / 2 + 0.26 + self.name.width + 0.18 + self.tag.width / 2, y, 0])
+        self.tag.move_to([-w / 2 + 0.26 + self.name.width + 0.24 + self.tag.width / 2, y, 0])
         self.divider = Line([-w / 2 + 0.14, top - head_h, 0], [w / 2 - 0.14, top - head_h, 0],
                             stroke_width=1.3, stroke_color=EDGE)
         self.add(self.rect, self.divider, self.name, self.tag)
@@ -623,7 +625,7 @@ class Frame(VGroup):
 def check(size=0.28, color=OK, sw=5.0):
     m = VMobject().set_points_as_corners([
         [-size * 0.55, size * 0.05, 0], [-size * 0.18, -size * 0.42, 0], [size * 0.6, size * 0.5, 0]])
-    return m.set_stroke(color, sw).set_fill(opacity=0)
+    return m.set_stroke(color, sw).set_fill(opacity=0).move_to(ORIGIN)
 
 
 def cross(size=0.22, color=ERR, sw=5.0):
@@ -731,9 +733,10 @@ def error_panel(lines, fs=24, color=ERR, cross_size=0.2, pad_x=0.45, pad_y=0.18,
 def warn_icon(size=0.32, color=WARN):
     tri = Triangle().set_fill(color, 1).set_stroke(width=0)
     tri.scale(size / tri.height)
-    ex, _ = rich("!", size=int(size * 78), font=FONT_CODE, color=BG, weight="BOLD")
-    ex.move_to([tri.get_center()[0], tri.get_bottom()[1] + size * 0.36, 0])
-    return VGroup(tri, ex)
+    ex, _ = rich("!", size=36, font=FONT_CODE, color=BG, weight="BOLD")
+    ex.scale_to_fit_height(size * 0.52)
+    ex.move_to([tri.get_center()[0], tri.get_bottom()[1] + size * 0.39, 0])
+    return VGroup(tri, ex).move_to(ORIGIN)
 
 
 def put_ul(mob, x, y):
@@ -944,19 +947,21 @@ class Lesson(Scene):
                  "ArrowTriangleTip", "Line", "Underline", "DashedLine", "DashedVMobject",
                  "Dot", "VMobject", "VMobjectFromSVGPath", "RoundedRectangle", "Rectangle",
                  "SurroundingRectangle", "Triangle", "Brace"}
-        items = []
+        all_vis, items = [], []
         for m in self.mobjects:
             if m is self.sub or m is self._backdrop:
                 continue
             fam = m.get_family()
             drawn = [x for x in fam if len(getattr(x, "points", []))]
-            if not drawn or all(type(x).__name__ in noise for x in drawn):
+            if not drawn:
                 continue
             box = (float(m.get_left()[0]), float(m.get_right()[0]),
                    float(m.get_bottom()[1]), float(m.get_top()[1]))
-            items.append((type(m).__name__, box))
+            all_vis.append((type(m).__name__, box))
+            if not all(type(x).__name__ in noise for x in drawn):
+                items.append((type(m).__name__, box))
         issues = []
-        for name, (x0, x1, y0, y1) in items:
+        for name, (x0, x1, y0, y1) in all_vis:
             if x0 < -hw + margin or x1 > hw - margin or y1 > hh - margin or y0 < -hh + margin:
                 issues.append(f"出界 {name} x[{x0:.2f},{x1:.2f}] y[{y0:.2f},{y1:.2f}]")
             if y0 < sub_top - 0.10:

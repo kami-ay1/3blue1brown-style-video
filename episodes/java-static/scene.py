@@ -188,8 +188,8 @@ class JavaStatic(Lesson):
 
         # ── 问题 ──
         self.begin("p6")
-        q = serif_text("一共创建了\n多少个 <c><t>Counter</t></c> 对象？", size=42, line_spacing=0.98)
-        q.move_to([x_left + cb.width / 2 - 0.35, mid_y, 0])
+        q = serif_text("一共创建了\n多少个 <c><t>Counter</t></c> 对象？", size=38, line_spacing=1.0)
+        q.move_to([-6.55 + q.width / 2, mid_y, 0])
         self.cue("问题")
         self.play(FadeOut(cb), FadeOut(o_class), FadeIn(q, shift=UP * 0.2), run_time=0.8)
         qm = cm_text("?", size=240, color=C_STATIC).move_to([zone_l + 0.15, mid_y - 0.05, 0])
@@ -218,9 +218,9 @@ class JavaStatic(Lesson):
         gname, _ = rich("<B>Counter</B>", size=28, font=FONT_CODE, color=C_TYPE)
         gtag = badge("类", C_STATIC, size=19)
         gq = cm_text("?", size=54, color=C_STATIC)
-        gname.move_to([box_x - box_w / 2 + 0.26 + gname.width / 2, ghost_y, 0])
-        gtag.move_to([gname.get_right()[0] + 0.16 + gtag.width / 2, ghost_y, 0])
-        gq.move_to([box_x + box_w / 2 - 0.26 - gq.width / 2, ghost_y + 0.03, 0])
+        gname.move_to([box_x - box_w / 2 + 0.30 + gname.width / 2, ghost_y, 0])
+        gtag.move_to([gname.get_right()[0] + 0.28 + gtag.width / 2, ghost_y, 0])
+        gq.move_to([box_x + box_w / 2 - 0.42 - gq.width / 2, ghost_y + 0.03, 0])
         self.cue(("类", 1))
         self.play(Create(ghost_box), FadeIn(gname), FadeIn(gtag), run_time=0.8)
         self.cue("共享")
