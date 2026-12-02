@@ -128,8 +128,10 @@ def split_line(line, limit=MAX_EM):
     return split_line(line[:best], limit) + split_line(line[best:], limit)
 
 
+TRAIL_PUNCT = "，。；：、？！,.;:?!"  # 视频字幕去掉每行末尾标点，保留句中停顿标点
+
 for _b in BEATS:
-    _b["units"] = [u for line in _b["sub"].split("\n") for u in split_line(line)]
+    _b["units"] = [u.rstrip(TRAIL_PUNCT) for line in _b["sub"].split("\n") for u in split_line(line)]
 
 
 def group_of(bid):

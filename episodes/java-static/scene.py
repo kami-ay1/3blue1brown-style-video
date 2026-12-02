@@ -590,7 +590,7 @@ class JavaStatic(Lesson):
         # ── bad() 里的 count 是谁的？ ──
         self.begin("n5")
         self.cue("调用")
-        call2 = code_text("Counter.bad()", size=25).move_to([1.75, 2.55, 0])
+        call2 = code_text("Counter.bad()", size=25).move_to([1.75, 1.55, 0])
         self.play(FadeOut(cap), Write(call2), run_time=0.7)
         self.cue("一个")
         none = cn_text("（此时一个对象都没有）", size=22, color=DIM).move_to([3.55, -1.2, 0])
@@ -599,21 +599,24 @@ class JavaStatic(Lesson):
         self.play(FadeOut(none), *[o.animate.set_opacity(1.0) for o in objs.values()], run_time=0.5)
         self.cue("它")
         fr_bad = Frame("bad()", w=3.0, color=ERR, fs=22, rows=[("body", "return <r>count</r>;")])
-        fr_bad.move_to([1.75, 0.55, 0])
+        fr_bad.move_to([1.75, 0.25, 0])
         self.play(FadeIn(fr_bad, shift=UP * 0.1), FadeOut(nothis), FadeOut(nt_a), run_time=0.6)
         qarr, qmarks = [], []
-        src = fr_bad.get_bottom() + DOWN * 0.05
+        srcs = {
+            "c1": fr_bad.get_bottom() + LEFT * 0.40 + DOWN * 0.05,
+            "c2": fr_bad.get_bottom() + DOWN * 0.05,
+            "c3": fr_bad.get_bottom() + RIGHT * 0.25 + DOWN * 0.05,
+        }
+        qpos = {"c1": [1.00, -0.88, 0], "c2": [2.25, -1.06, 0], "c3": [5.55, -1.04, 0]}
         for n, o in objs.items():
-            end = o.get_top() + UP * 0.06 + (LEFT * 0.25 if n == "c3" else ORIGIN)
-            qarr.append(arrow(src, end, color=ERR, sw=2.2, tip=0.16))
-            qm = cm_text("?", size=36, color=ERR)
-            off = DOWN * 0.22 + RIGHT * 0.45 if n == "c3" else RIGHT * 0.18
-            qm.move_to((np.array(src) + np.array(end)) / 2 + off)
-            qmarks.append(qm)
+            end = o.get_top() + UP * 0.06 + (LEFT * 0.35 if n == "c3" else ORIGIN)
+            qarr.append(arrow(srcs[n], end, color=ERR, sw=2.2, tip=0.16))
+            qmarks.append(cm_text("?", size=30, color=ERR).move_to(qpos[n]))
         for k, (a, qm) in enumerate(zip(qarr, qmarks)):
             self.cue(("c", k + 1))
             self.play(Create(a), FadeIn(qm, scale=0.6), run_time=0.4)
-        xq = [cross(size=0.19).move_to(o.value_mob("count")) for o in objs.values()]
+        xq = [cross(size=0.11, sw=4.0).move_to(o.value_mob("count").get_right() + RIGHT * 0.25)
+              for o in objs.values()]
         self.play(*[Create(x) for x in xq], run_time=0.4)
 
         # ── 关键在于 this ──
