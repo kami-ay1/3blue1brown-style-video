@@ -18,9 +18,19 @@ KIT = os.path.dirname(os.path.abspath(__file__))
 EPISODE = os.path.dirname(os.path.abspath(script.__file__))
 BUILD = os.path.join(EPISODE, "build")  # 运行时产物，不入库
 TIMINGS = os.path.join(BUILD, "timings.json")
-STARTS_OUT = os.path.join(BUILD, "beat_starts.json")
 STOP = os.environ.get("STOP")  # 预览用：在这个 beat 结束后提前结束场景
-AUDIT = os.environ.get("AUDIT")  # 调版式用：每句结束时检查元素重叠 / 出界 / 侵入字幕区
+AUDIT = os.environ.get("AUDIT")  # 调版式用：每句结束时检查元素重叠 / 出界 / 侵入字幕区 / 箭头穿过文字
+
+
+def _starts_file():
+    """各句起点的时间轴文件。按渲染规格分文件：帧率不同，各句起点会差几十毫秒，
+    低清审片（比如 480p10）不能覆盖成片（默认 1080p30）合成音轨用的那份。"""
+    tag = f"{config.pixel_height}p{int(round(config.frame_rate))}"
+    suffix = "" if tag == "1080p30" else "_" + tag
+    return os.path.join(BUILD, "beat_starts" + suffix + ".json")
+
+
+STARTS_OUT = _starts_file()
 
 # ───────────────────────── 字体 ─────────────────────────
 FONT_CN = "Noto Sans SC"
@@ -451,6 +461,12 @@ class CodeBlock(VGroup):
         if mob not in self.submobjects:
             self.add(mob)
         self.lines[i] = {"text": text, "mob": mob, "map": char_subs(mob), "base": self.lines[i]["base"]}
+        # 行变长或变短后背景框要跟着改宽度，否则新写出的字符会溢出底板；块的原点位置保持不变
+        origin = self.pos
+        target = self._make_rect().move_to(origin + self._local_center)
+        if not self.bg_on:
+            _hide_rect(target)
+        self.rect.become(target)
 
 
 # ───────────────────────── 值容器（对象 / 类信息框共用） ─────────────────────────
@@ -973,7 +989,49 @@ class Lesson(Scene):
                 h = min(a[3], b[3]) - max(a[2], b[2])
                 if w > 0.06 and h > 0.06:
                     issues.append(f"重叠 {items[i][0]}×{items[j][0]}({w:.2f}x{h:.2f})")
+        issues += self._audit_arrows(noise)
         print(f"[audit] {bid}: " + (" | ".join(issues) if issues else "ok"))
+
+    def _audit_arrows(self, noise):
+        """标注 × 图表：箭头的中段（首尾各 10% 以外）不许穿过文字或带框节点。
+
+        面板/代码块的底板是“容器”，箭头跨过容器边线是正常的，所以只检查文字和带框的节点。
+        """
+        arrow_types = {"Arrow", "CurvedArrow", "CurvedDoubleArrow", "Vector"}
+        protect = []
+        for m in self.mobjects:
+            name = type(m).__name__
+            if m is self.sub or m is self._backdrop or name in arrow_types:
+                continue
+            fam = m.get_family()
+            drawn = [x for x in fam if len(getattr(x, "points", []))]
+            if not drawn or (name != "VMobjectFromSVGPath"
+                             and all(type(x).__name__ in noise for x in drawn)):
+                continue
+            boxed = any(type(x).__name__ in {"RoundedRectangle", "Rectangle"} for x in fam)
+            protect.append((name, (m.get_left()[0], m.get_right()[0], m.get_bottom()[1], m.get_top()[1]),
+                            boxed))
+        issues = []
+        for m in self.mobjects:
+            if type(m).__name__ not in arrow_types:
+                continue
+            try:
+                pts = [m.point_from_proportion(t) for t in np.linspace(0.0, 1.0, 60)]
+            except Exception:
+                pts = [m.get_start(), m.get_end()]
+            edge = max(1, len(pts) // 10)
+            hit = None
+            for i, p in enumerate(pts[edge:-edge]):
+                for name, (x0, x1, y0, y1), boxed in protect:
+                    inset = 0.03 if boxed else -0.03  # 带框节点向内收一点，文字向外放一点
+                    if x0 + inset <= p[0] <= x1 - inset and y0 + inset <= p[1] <= y1 - inset:
+                        hit = f"{name}({p[0]:.1f},{p[1]:.1f})"
+                        break
+                if hit:
+                    break
+            if hit:
+                issues.append(f"箭头穿过 {hit}")
+        return issues
 
     def frame_time(self):
         """当前正在渲染的这一帧在视频里的时刻。
@@ -1081,6 +1139,8 @@ class Lesson(Scene):
         for r in rects:
             if r in cb.holder:
                 cb.holder.remove(r)
+        # 摘下来的高亮框还挂在场景顶层（透明）：一并清掉，免得留下看不见的“幽灵”参与版式自检
+        self.mobjects = [m for m in self.mobjects if m not in rects]
 
     def insert_token(self, cb, i, text, c0, c1, move_time=0.6, write_time=0.6, color=C_STATIC):
         """把第 i 行改成 text；[c0, c1) 是新插入的列范围。
@@ -1103,23 +1163,48 @@ class Lesson(Scene):
         self.play(*[og.animate.move_to(ng) for og, ng in zip(old_rest, new_rest)], run_time=move_time)
         rest_new.set_opacity(1.0)
         cb.commit_line(i, text, new)
-        # og.animate 会把旧字形挂到场景顶层；提交新行后摘除旧行，并把新行挂进场景顶层
-        self.remove(old["mob"], *old_rest)
-        self.add(new)
+        # .animate 会把旧字形挂到场景顶层；Manim 还可能把旧行拆成散件。
+        # 旧内容已经被 new 取代：把它整体清出顶层，再把新行挂到最上层
+        old_fam = set(old["mob"].get_family())
+        self.mobjects = [m for m in self.mobjects if m not in old_fam and old_fam.isdisjoint(m.get_family())]
+        self._append_on_top(new)
         # Write 以 mobject 当前状态为终点：必须先恢复不透明（下一帧才是 Write 的第 0 帧，不会闪现）
         token.set_opacity(1.0)
         self.play(Write(token), Flash(token, color=color, flash_radius=0.3, line_length=0.16),
                   run_time=write_time)
-        # 只从顶层摘除临时包装组 token，不要用 self.remove(token)（否则会递归删掉 new 里的共享字形）
-        self.mobjects = [m for m in self.mobjects if m is not token]
+        self.reseat(new)
         return token
+
+    def reseat(self, mob):
+        """动画播完后，把 mob 整理成“一个组挂在场景最上层”。
+
+        Manim 的 Scene.add / remove 遇到“子对象被涉及到的顶层组”，会把那个组拆成散件放进顶层。
+        给某个组的部分子对象临时包一个 VGroup 去做动画（比如 insert_token 里的 token），
+        动画一开始它的父组就被拆散了：父组自己不在场景里，被包住的那几个字形只挂在临时包装下。
+        这时如果只把包装从顶层摘掉，那几个字形就没人绘制。所以要把散件和包装一起清出顶层，
+        再把整组挂回去。不能走 self.add()：它又会把包含 mob 的组拆散。
+        """
+        fam = set(mob.get_family())
+        self.mobjects = [m for m in self.mobjects if m not in fam and fam.isdisjoint(m.get_family())]
+        self._append_on_top(mob)
+
+    def _append_on_top(self, mob):
+        """把 mob 直接放到场景顶层列表的末尾（绕过 Scene.add 的拆组逻辑），字幕仍在它上面。"""
+        self.mobjects.append(mob)
+        for fg in self.foreground_mobjects:
+            if fg in self.mobjects:
+                self.mobjects.remove(fg)
+                self.mobjects.append(fg)
 
     def swap_line(self, cb, i, text, run_time=0.7, shift=LEFT * 0.12):
         """把代码块第 i 行换成新内容：旧行淡出，新行淡入。"""
+        old = cb.line(i)
         new = cb.new_line_mob(i, text)
         cb.add(new)
-        self.play(cb.line(i).animate.set_opacity(0.0), FadeIn(new, shift=shift), run_time=run_time)
+        self.play(old.animate.set_opacity(0.0), FadeIn(new, shift=shift), run_time=run_time)
         cb.commit_line(i, text, new)
+        # 旧行已经透明，但 .animate 把它挂到了场景顶层：摘掉，免得留一个看不见的“幽灵”参与版式自检
+        self.mobjects = [m for m in self.mobjects if m is not old]
 
     def pop(self, m, run_time=0.5):
         self.play(GrowFromCenter(m), run_time=run_time)

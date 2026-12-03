@@ -6,6 +6,7 @@
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import wave
@@ -15,6 +16,20 @@ import numpy as np
 SR = 48000
 SPEECH_RMS_DB = -20.0     # 旁白的有效电平
 PEAK_DB = -1.0            # 成片峰值
+_RENDER_TAG = re.compile(r"(\d{3,4}p\d{1,3})")
+
+
+def starts_path(episode_dir, video=None):
+    """时间轴文件（各句的起点、字幕切换时刻）。
+
+    路径从 video 里认渲染规格，比如 build/media/videos/scene/480p10/X.mp4 或 output/X_480p10_nomusic.mp4。
+    默认规格 1080p30 用 build/beat_starts.json，其它规格用 build/beat_starts_<规格>.json：
+    帧率不同时各句起点会差几十毫秒，低清审片不能覆盖成片合成音轨用的那份。
+    """
+    m = _RENDER_TAG.search((video or "").replace("\\", "/"))
+    tag = m.group(1) if m else "1080p30"
+    name = "beat_starts.json" if tag == "1080p30" else f"beat_starts_{tag}.json"
+    return os.path.join(os.path.abspath(episode_dir), "build", name)
 
 
 def load_script(episode_dir):
@@ -57,7 +72,7 @@ def fmt(t):
 def run(episode_dir, video, out, use_music=True, music_db=-24.0):
     episode_dir = os.path.abspath(episode_dir)
     build = os.path.join(episode_dir, "build")
-    info = json.load(open(os.path.join(build, "beat_starts.json"), encoding="utf-8"))
+    info = json.load(open(starts_path(episode_dir, video), encoding="utf-8"))
     timings = json.load(open(os.path.join(build, "timings.json"), encoding="utf-8"))
     beats = {b["id"]: b for b in load_script(episode_dir).BEATS}
     total = info["total"]

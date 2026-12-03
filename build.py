@@ -10,6 +10,8 @@
   python build.py --music-db -30           背景音乐相对电平，越小越轻（默认 -24 dB）
   python build.py --skip-render            复用已有的无声渲染，只重新合成音轨
   python build.py --preview 2 --stop s4    只渲染第 2 章在 s4 这句说完时的静帧（调版式用）
+  python build.py --quality l --fps 10 --audit --no-music
+                                          低清快速审片：每句结束时做版式自检，渲染完汇总有问题的句子
 
 产物都在期数目录下：build/（中间文件，不入库）和 output/（成片 + 字幕）。
 """
@@ -54,7 +56,21 @@ def silent_video_path(episode_dir, cls, quality, fps):
     return os.path.join(episode_dir, "build", "media", "videos", "scene", f"{RES[quality]}p{fps}", f"{cls}.mp4")
 
 
-def render(episode_dir, quality, fps, preview=None, stop=None):
+def _run_collect(cmd, cwd, env, mark):
+    """跑子进程：输出照常转发，同时收集含 mark 的行。"""
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=cwd, env=env)
+    hit = []
+    for raw in p.stdout:
+        line = raw.decode("utf-8", "ignore")
+        print(line, end="")
+        if mark in line:
+            hit.append(line.strip())
+    if p.wait() != 0:
+        sys.exit(p.returncode)
+    return hit
+
+
+def render(episode_dir, quality, fps, preview=None, stop=None, audit=False):
     cls = scene_class(episode_dir)
     build = os.path.join(episode_dir, "build")
     os.makedirs(build, exist_ok=True)
@@ -62,11 +78,23 @@ def render(episode_dir, quality, fps, preview=None, stop=None):
         os.environ["SECTIONS"] = str(preview)
     if stop:
         os.environ["STOP"] = stop
+    if audit:
+        os.environ["AUDIT"] = "1"
     cmd = [PY, "-W", "ignore", "-m", "manim", f"-q{quality}", "--fps", str(fps), "--disable_caching",
            "--media_dir", os.path.join(build, "media"), os.path.join(episode_dir, "scene.py"), cls]
     if preview is not None:
         cmd.append("-s")
-    subprocess.run(cmd, check=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"}, cwd=episode_dir)
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    if audit:
+        # 子进程的 stdout 接了管道：不关缓冲的话，自检行要到渲染结束才会一次性吐出来
+        env["PYTHONUNBUFFERED"] = "1"
+        lines = _run_collect(cmd, episode_dir, env, "[audit]")
+        bad = [ln for ln in lines if not ln.endswith(": ok")]
+        print(f"\n版式自检：{len(lines) - len(bad)} 句通过，{len(bad)} 句有问题")
+        for ln in bad:
+            print("   ", ln)
+    else:
+        subprocess.run(cmd, check=True, env=env, cwd=episode_dir)
     if preview is not None:
         imgs = sorted(glob.glob(os.path.join(build, "media", "images", "*", f"{cls}_*.png")),
                       key=os.path.getmtime)
@@ -89,6 +117,8 @@ def main():
     ap.add_argument("--skip-render", action="store_true", help="复用已有的无声渲染，只重新合成音轨")
     ap.add_argument("--preview", help="只渲染某几章的静帧，例如 2 或 2,3")
     ap.add_argument("--stop", help="配合 --preview：在这一句（beat id）说完后停下")
+    ap.add_argument("--audit", action="store_true",
+                    help="每句结束时做版式自检（出界 / 侵入字幕区 / 重叠 / 箭头穿过文字），渲染完汇总")
     a = ap.parse_args()
 
     ep = find_episode(a.episode)
@@ -106,7 +136,7 @@ def main():
 
     if a.preview is not None:
         print("== 预览静帧")
-        print(render(ep, a.quality, a.fps, a.preview, a.stop))
+        print(render(ep, a.quality, a.fps, a.preview, a.stop, a.audit))
         return
 
     video = silent_video_path(ep, cls, a.quality, a.fps)
@@ -114,7 +144,7 @@ def main():
     if a.skip_render and os.path.exists(video):
         print("   复用", video)
     else:
-        render(ep, a.quality, a.fps)
+        render(ep, a.quality, a.fps, audit=a.audit)
 
     print("== 3/5 背景音乐")
     if not a.no_music:

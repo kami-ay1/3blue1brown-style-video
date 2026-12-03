@@ -15,6 +15,8 @@ import subprocess
 import numpy as np
 from PIL import Image
 
+from assemble import starts_path
+
 SR = 48000
 
 
@@ -26,7 +28,7 @@ def frame_at(video, t):
 
 def run(episode_dir, video, probe=None):
     episode_dir = os.path.abspath(episode_dir)
-    info = json.load(open(os.path.join(episode_dir, "build", "beat_starts.json"), encoding="utf-8"))
+    info = json.load(open(starts_path(episode_dir, video), encoding="utf-8"))
     timings = json.load(open(os.path.join(episode_dir, "build", "timings.json"), encoding="utf-8"))
     starts = info["starts"]
     if not probe:

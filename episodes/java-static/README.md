@@ -1,9 +1,11 @@
 # 第 1 期：Java 静态字段与静态方法
 
-- 成片：[`output/Java_static_1080p30.mp4`](output/Java_static_1080p30.mp4)（1920×1080、30fps、6 分 50 秒）
-- 字幕：[`output/Java_static_1080p30.srt`](output/Java_static_1080p30.srt)
+- 成片：[`output/JavaStatic_1080p30.mp4`](output/JavaStatic_1080p30.mp4)（1920×1080、30fps、6 分 50 秒）
+- 字幕：[`output/JavaStatic_1080p30.srt`](output/JavaStatic_1080p30.srt)
 
 一句话总结：**实例成员属于对象，静态成员属于类；静态方法没有 `this`，所以访问不了实例字段。**
+
+想照着做下一期？流程已经整理成 skill：[3b1b-style-video-skill](https://github.com/kami-ay1/3b1b-style-video-skill)。
 
 ## 章节
 
@@ -37,15 +39,14 @@
 |---|---|
 | `script.py` | 讲解稿：48 句，每句的字幕、朗读文本、停留时长 |
 | `scene.py` | 动画场景（8 个章节对应 `intro` 和 `part_*` 方法） |
-| `audio/narration/` | 每句旁白的 mp3，以及带逐词时间戳的 json |
-| `audio/bgm.mp3` | 背景音乐（由 `kit/music.py` 合成） |
+| `audio/narration/` | 每句旁白的 mp3，以及带逐词时间戳的 json。入库后重新构建不需要联网 |
 | `output/` | 成片和字幕 |
-| `build/` | 构建中间文件，自动生成，不入库 |
+| `build/` | 构建中间文件，自动生成，不入库（背景音乐由 `kit/music.py` 在这里合成） |
 
 ## 修改后重新构建
 
 在仓库根目录运行 `python build.py episodes/java-static`。
 
 - **改讲解**：编辑 `script.py`。文本变了的句子会重新合成旁白，没变的不动；之后整期重新渲染以保持同步。
-- **改动画**：编辑 `scene.py`。先用 `python build.py episodes/java-static --preview 2 --stop s4` 看静帧。
+- **改动画**：编辑 `scene.py`。先用 `python build.py episodes/java-static --preview 2 --stop s4` 看静帧，再用 `--quality l --fps 10 --audit --no-music` 跑一遍低清全片做版式自检。
 - **只改音乐音量**：`python build.py episodes/java-static --skip-render --music-db -30`，不用重新渲染。
